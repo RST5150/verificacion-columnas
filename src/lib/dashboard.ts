@@ -1,4 +1,4 @@
-import { CONDICION_FIELDS, type ConditionKey } from '@/types/forms'
+import { CONDICION_FIELDS, ZONA_OPTIONS, type ConditionKey } from '@/types/forms'
 import type { ColumnaInspeccionada, OrdenServicio } from '@/types/sheets'
 
 // Campos donde SI = bien (tiene tapa, está aplomada, tiene PAT, etc.). El
@@ -43,7 +43,6 @@ export interface DashboardData {
   porCondicion: CondicionStat[]
   porCondicionSiNoNulo: CondicionSiNoNulo[]
   porZona: { zona: string; count: number }[]
-  porReparada: { label: string; count: number }[]
 }
 
 interface Filtros {
@@ -118,11 +117,6 @@ export function buildDashboardData(
     .map(([zona, count]) => ({ zona, count }))
     .sort((a, b) => b.count - a.count)
 
-  const porReparada = [
-    { label: 'Reparada', count: totalReparadas },
-    { label: 'No reparada', count: totalColumnas - totalReparadas },
-  ]
-
   return {
     totalColumnas,
     totalOrdenes,
@@ -131,6 +125,53 @@ export function buildDashboardData(
     porCondicion,
     porCondicionSiNoNulo,
     porZona,
-    porReparada,
   }
+}
+
+export interface ComparativaZonaItem {
+  key: string
+  label: string
+  si: number
+  no: number
+  nulo: number
+  total: number
+}
+
+// Compara un ítem de inspección entre las 3 zonas (cada zona la mantiene una
+// empresa distinta). A propósito ignora el filtro de zona del dashboard —el
+// punto del gráfico es ver las 3 una al lado de la otra— pero sí respeta el
+// rango de fechas. Las filas sin zona reconocida (datos huérfanos del Sheet)
+// quedan afuera.
+export function buildComparativaPorZona(
+  ordenes: OrdenServicio[],
+  columnas: ColumnaInspeccionada[],
+  key: ConditionKey,
+  filtros: Pick<Filtros, 'fechaDesde' | 'fechaHasta'> = {}
+): ComparativaZonaItem[] {
+  const ordenesById = new Map(ordenes.map((o) => [o.id, o]))
+  const porZona = new Map<string, { si: number; no: number; nulo: number; total: number }>(
+    ZONA_OPTIONS.map((zona) => [zona, { si: 0, no: 0, nulo: 0, total: 0 }])
+  )
+
+  for (const c of columnas) {
+    const orden = ordenesById.get(c.orden_servicio_id)
+    const zona = orden?.zona
+    const stats = zona ? porZona.get(zona) : undefined
+    if (!stats) continue
+
+    if (filtros.fechaDesde || filtros.fechaHasta) {
+      const fecha = normalizarFecha(orden?.fecha)
+      if (!fecha) continue
+      if (filtros.fechaDesde && fecha < filtros.fechaDesde) continue
+      if (filtros.fechaHasta && fecha > filtros.fechaHasta) continue
+    }
+
+    stats.total++
+    const value = c[key]
+    if (value === true) stats.si++
+    else if (value === false) stats.no++
+    else stats.nulo++
+  }
+
+  return ZONA_OPTIONS.map((zona) => ({ key: zona, label: zona, ...porZona.get(zona)! }))
 }

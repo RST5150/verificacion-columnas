@@ -14,8 +14,8 @@ import InfoTooltip from '@/components/ui/InfoTooltip'
 import StatTile from '@/components/dashboard/StatTile'
 import StackedBarChart from '@/components/dashboard/StackedBarChart'
 import VerticalBarChart from '@/components/dashboard/VerticalBarChart'
-import { CONDICION_FIELDS, ZONA_OPTIONS } from '@/types/forms'
-import { buildDashboardData } from '@/lib/dashboard'
+import { CONDICION_FIELDS, ZONA_OPTIONS, type ConditionKey } from '@/types/forms'
+import { buildDashboardData, buildComparativaPorZona } from '@/lib/dashboard'
 import type { OrdenServicio, ColumnaInspeccionada } from '@/types/sheets'
 
 export const dynamic = 'force-dynamic'
@@ -30,6 +30,7 @@ export default function DashboardPage() {
   const [zonaFilter, setZonaFilter] = useState('todos')
   const [fechaDesde, setFechaDesde] = useState('')
   const [fechaHasta, setFechaHasta] = useState('')
+  const [comparativaItem, setComparativaItem] = useState<ConditionKey>(CONDICION_FIELDS[0].key)
 
   useEffect(() => {
     if (!session) return
@@ -60,6 +61,11 @@ export default function DashboardPage() {
   const data = useMemo(
     () => buildDashboardData(ordenes, columnas, { zona: zonaFilter, fechaDesde, fechaHasta }),
     [ordenes, columnas, zonaFilter, fechaDesde, fechaHasta]
+  )
+
+  const comparativaZona = useMemo(
+    () => buildComparativaPorZona(ordenes, columnas, comparativaItem, { fechaDesde, fechaHasta }),
+    [ordenes, columnas, comparativaItem, fechaDesde, fechaHasta]
   )
 
   if (authError || authLoading || !session) return <AuthState error={authError} />
@@ -174,23 +180,40 @@ export default function DashboardPage() {
             <Card
               title={
                 <span className="inline-flex items-center gap-1">
-                  Columnas reparadas
-                  <InfoTooltip text="Cuántas columnas tienen la palabra 'reparada' en sus observaciones, frente a las que no." />
+                  Comparativa por zona
+                  <InfoTooltip text="Compara un ítem de inspección entre las 3 zonas de la ciudad (cada una a cargo de una empresa distinta), para ver si alguna se comporta peor que las otras. No usa el filtro de zona de arriba, para poder verlas una al lado de la otra." />
                 </span>
               }
             >
-              {data.totalColumnas === 0 ? (
+              <div className="mb-3 flex flex-wrap items-center justify-between gap-4">
+                <Select
+                  label="Ítem"
+                  value={comparativaItem}
+                  onChange={(e) => setComparativaItem(e.target.value as ConditionKey)}
+                  className="w-full sm:w-64"
+                >
+                  {CONDICION_FIELDS.map((f) => (
+                    <option key={f.key} value={f.key}>
+                      {f.label}
+                    </option>
+                  ))}
+                </Select>
+                <div className="flex flex-wrap gap-4 text-xs text-foreground/60">
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: 'var(--accent)' }} /> Sí
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="inline-block h-2.5 w-2.5 rounded-full bg-foreground/30" /> No
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="inline-block h-2.5 w-2.5 rounded-full bg-foreground/10" /> Sin dato
+                  </span>
+                </div>
+              </div>
+              {comparativaZona.every((z) => z.total === 0) ? (
                 <p className="text-sm text-foreground/60">No hay datos para los filtros seleccionados.</p>
               ) : (
-                <VerticalBarChart
-                  maxValue={Math.max(...data.porReparada.map((r) => r.count))}
-                  items={data.porReparada.map((r) => ({
-                    key: r.label,
-                    label: r.label,
-                    value: r.count,
-                    displayValue: r.count.toLocaleString('es-AR'),
-                  }))}
-                />
+                <StackedBarChart labelWidth={210} items={comparativaZona} />
               )}
             </Card>
 
