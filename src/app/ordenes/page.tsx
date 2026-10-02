@@ -1,7 +1,7 @@
 'use client'
 
 import { useEffect, useMemo, useState } from 'react'
-import { FileDown, FileSpreadsheet, FileText, Trash2, X } from 'lucide-react'
+import { FileDown, FileImage, FileSpreadsheet, FileText, Trash2, X } from 'lucide-react'
 import { CONFIG } from '@/lib/config'
 import { fetchSheetRows } from '@/lib/sheets/read'
 import { postToAppsScript } from '@/lib/sheets/write'
@@ -299,8 +299,19 @@ export default function OrdenesListPage() {
                         {row.calle} {row.altura}
                       </p>
                       <p className="text-xs text-foreground/60">
-                        N° {row.n_columna} · Orden {row.orden?.orden_de_servicio} ·{' '}
-                        {formatFechaDDMMAAAA(row.orden?.fecha)} · {row.orden?.zona}
+                        N° {row.n_columna} · Orden {row.orden?.orden_de_servicio}
+                        {row.orden?.planilla_url && (
+                          <a
+                            href={row.orden.planilla_url}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            title="Ver planilla física escaneada"
+                            className="ml-1 inline-flex align-text-bottom text-accent hover:opacity-70"
+                          >
+                            <FileImage className="h-3.5 w-3.5" />
+                          </a>
+                        )}{' '}
+                        · {formatFechaDDMMAAAA(row.orden?.fecha)} · {row.orden?.zona}
                       </p>
                     </div>
                     {canDelete(row) && (
@@ -351,7 +362,22 @@ export default function OrdenesListPage() {
                 <tbody>
                   {filteredRows.map((row, i) => (
                     <tr key={row.id} className={rowPlanClass(row) || (i % 2 === 1 ? 'bg-surface-alt/50' : '')}>
-                      <td className="border-t border-border px-3 py-2">{row.orden?.orden_de_servicio}</td>
+                      <td className="border-t border-border px-3 py-2">
+                        <span className="inline-flex items-center gap-1.5">
+                          {row.orden?.orden_de_servicio}
+                          {row.orden?.planilla_url && (
+                            <a
+                              href={row.orden.planilla_url}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              title="Ver planilla física escaneada"
+                              className="text-accent hover:opacity-70"
+                            >
+                              <FileImage className="h-3.5 w-3.5" />
+                            </a>
+                          )}
+                        </span>
+                      </td>
                       <td className={`border-t border-border px-3 py-2 ${highlightClass(fechaActive)}`}>
                         {formatFechaDDMMAAAA(row.orden?.fecha)}
                       </td>

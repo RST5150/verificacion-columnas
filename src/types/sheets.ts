@@ -9,6 +9,9 @@ export interface OrdenServicio {
   es_plan: boolean | null
   created_by: string | null
   created_at: string
+  // Link a la planilla física escaneada (PDF), si se cargó. No existe en
+  // ordenes viejas -> llega vacío/undefined, no todas las órdenes lo tienen.
+  planilla_url: string | null
 }
 
 export interface ColumnaInspeccionada {
