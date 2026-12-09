@@ -1,4 +1,5 @@
 import { enriquecerEspesores, parseEspesor, type Calificacion } from '@/lib/espesor'
+import { evaluarId } from '@/lib/id'
 import { calificarPat, valorPat } from '@/lib/pat'
 import type { ComprobacionId, EspesorColumna, MedicionPat, OrdenServicio } from '@/types/sheets'
 
@@ -71,15 +72,17 @@ export function buildDashboardData(
   for (const c of columnas.values()) if (c.calif) califColumnas[c.calif]++
 
   const idsOk = ids.filter((r) => ordenIds.has(r.orden_servicio_id))
-  const idsConResultado = idsOk.filter((r) => r.paso_prueba !== null)
-  const idsAprobados = idsConResultado.filter((r) => r.paso_prueba === true).length
+  const resultadoId = new Map(idsOk.map((r) => [r.id, evaluarId(r).resultado]))
+  const idsConResultado = idsOk.filter((r) => resultadoId.get(r.id) !== null)
+  const idsAprobados = idsConResultado.filter((r) => resultadoId.get(r.id) === 'Pasó').length
 
   const zonas = new Map<string, { si: number; no: number; nulo: number }>()
   for (const r of idsOk) {
     const zona = r.zona.trim() || 'Sin zona'
     const z = zonas.get(zona) ?? { si: 0, no: 0, nulo: 0 }
-    if (r.paso_prueba === true) z.si++
-    else if (r.paso_prueba === false) z.no++
+    const res = resultadoId.get(r.id)
+    if (res === 'Pasó') z.si++
+    else if (res === 'No pasó') z.no++
     else z.nulo++
     zonas.set(zona, z)
   }
@@ -98,7 +101,7 @@ export function buildDashboardData(
   const empresas = [...new Set(ordenesOk.map((o) => o.empresa))].sort()
   const porEmpresa: EmpresaResumen[] = empresas.map((empresa) => {
     const cols = [...columnas.values()].filter((c) => empresaDe.get(c.orden) === empresa)
-    const idsE = idsOk.filter((r) => empresaDe.get(r.orden_servicio_id) === empresa && r.paso_prueba !== null)
+    const idsE = idsOk.filter((r) => empresaDe.get(r.orden_servicio_id) === empresa && resultadoId.get(r.id) !== null)
     const patEmpresa = patOk.filter((r) => empresaDe.get(r.orden_servicio_id) === empresa)
     const patE = patEmpresa.map(valorPat).filter((v): v is number => v !== null)
     const patCalifE = patEmpresa.map(calificarPat).filter((c): c is Calificacion => c !== null)
@@ -108,7 +111,7 @@ export function buildDashboardData(
       columnas: cols.length,
       pctColumnasRechazadas: pct(cols.filter((c) => c.calif === 'Rechazado').length, cols.length),
       idsProbados: idsE.length,
-      pctIdsAprobados: pct(idsE.filter((r) => r.paso_prueba === true).length, idsE.length),
+      pctIdsAprobados: pct(idsE.filter((r) => resultadoId.get(r.id) === 'Pasó').length, idsE.length),
       patPromedio: avg(patE),
       pctPatRechazadas: pct(patCalifE.filter((c) => c === 'Rechazado').length, patCalifE.length),
     }

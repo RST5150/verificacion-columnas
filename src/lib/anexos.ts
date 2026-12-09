@@ -1,6 +1,7 @@
 import type { ComprobacionId, MedicionPat, OrdenServicio } from '@/types/sheets'
 import { fmtMm, fmtPct, type EspesorFila } from '@/lib/espesor'
 import { calificarPat } from '@/lib/pat'
+import { evaluarId } from '@/lib/id'
 
 export type AnexoKey = 'espesores' | 'ids' | 'pat'
 
@@ -22,8 +23,6 @@ const ordenCols = <T,>(): ColumnDef<T>[] => [
   { header: 'Orden', value: (r) => r.orden?.orden_de_servicio ?? '' },
   { header: 'Empresa', value: (r) => r.orden?.empresa ?? '' },
 ]
-
-const pasoText = (v: boolean | null) => (v === null ? '-' : v ? 'Sí' : 'No')
 
 export const ESPESOR_COLUMNS: ColumnDef<EspesorFila>[] = [
   ...ordenCols<EspesorFila>(),
@@ -50,10 +49,13 @@ export const ID_COLUMNS: ColumnDef<ComprobacionId>[] = [
   { header: 'Altura', value: (r) => r.altura },
   { header: 'Plaza/Parque', value: (r) => r.plaza_parque },
   { header: 'ID', value: (r) => r.id_nro },
-  { header: 'Marca; Modelo; In; I dif.', value: (r) => r.detalle_id },
+  { header: 'Marca; Modelo; In', value: (r) => r.detalle_id },
+  { header: 'I dif. (mA)', value: (r) => r.i_diferencial_ma },
   { header: 'Prueba 1 (X1) ms', value: (r) => r.prueba1_x1_ms },
-  { header: 'Prueba 2 (auto rampa) mA; ms', value: (r) => r.prueba2_autorampa },
-  { header: 'Pasó la prueba', value: (r) => pasoText(r.paso_prueba) },
+  { header: 'Rampa mA', value: (r) => r.prueba2_ma },
+  { header: 'Rampa ms', value: (r) => r.prueba2_ms },
+  { header: 'Prueba X5 ms', value: (r) => r.prueba5_x5_ms },
+  { header: 'Pasó la prueba', value: (r) => evaluarId(r).resultado ?? '-' },
   { header: 'Observaciones', value: (r) => r.observaciones },
 ]
 

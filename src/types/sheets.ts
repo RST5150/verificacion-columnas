@@ -26,7 +26,8 @@ export interface EspesorColumna {
 }
 
 // Anexo 2 - Comprobación de ID (hoja "ComprobacionID"). Una fila por ID
-// probado; los datos del tablero se repiten en cada fila.
+// probado; los datos del tablero se repiten en cada fila. El resultado
+// (pasó / no pasó) no se guarda: se calcula con lib/id.ts.
 export interface ComprobacionId {
   id: number
   orden_servicio_id: number
@@ -37,10 +38,12 @@ export interface ComprobacionId {
   altura: string
   plaza_parque: string
   id_nro: string
-  detalle_id: string
+  detalle_id: string // marca; modelo; In
+  i_diferencial_ma: string // IΔn: 30 o 300
   prueba1_x1_ms: string
-  prueba2_autorampa: string
-  paso_prueba: boolean | null
+  prueba2_ma: string // rampa: corriente de disparo
+  prueba2_ms: string // rampa: tiempo de disparo
+  prueba5_x5_ms: string
   observaciones: string
 }
 

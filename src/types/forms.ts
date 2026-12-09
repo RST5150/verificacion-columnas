@@ -31,9 +31,11 @@ export interface IdRowDraft {
   clientId: string
   id_nro: string
   detalle_id: string
+  i_diferencial_ma: string
   prueba1_x1_ms: string
-  prueba2_autorampa: string
-  paso_prueba: boolean | null
+  prueba2_ma: string
+  prueba2_ms: string
+  prueba5_x5_ms: string
   observaciones: string
 }
 

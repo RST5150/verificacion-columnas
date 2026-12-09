@@ -4,7 +4,7 @@ import { useState } from 'react'
 import { Plus, Trash2 } from 'lucide-react'
 import type { IdRowDraft, TableroIdDraft } from '@/types/forms'
 import TextField from '@/components/ui/TextField'
-import ToggleSwitch from '@/components/ui/ToggleSwitch'
+import { evaluarId, ID_T_MAX_RAMPA_MS, ID_T_MAX_X1_MS, ID_T_MAX_X5_MS } from '@/lib/id'
 import Button from '@/components/ui/Button'
 
 interface Props {
@@ -16,11 +16,31 @@ const newIdRow = (n: number): IdRowDraft => ({
   clientId: crypto.randomUUID(),
   id_nro: `ID${n}`,
   detalle_id: '',
+  i_diferencial_ma: '30',
   prueba1_x1_ms: '',
-  prueba2_autorampa: '',
-  paso_prueba: null,
+  prueba2_ma: '',
+  prueba2_ms: '',
+  prueba5_x5_ms: '',
   observaciones: '',
 })
+
+const tieneDatos = (r: IdRowDraft) =>
+  [r.detalle_id, r.prueba1_x1_ms, r.prueba2_ma, r.prueba2_ms, r.prueba5_x5_ms, r.observaciones].some((v) => v.trim())
+
+function Resultado({ row }: { row: IdRowDraft }) {
+  const { resultado, fallas } = evaluarId(row)
+  if (!resultado) return <span className="text-sm text-foreground/50">Faltan datos para decidir</span>
+  return (
+    <span
+      title={fallas.join('\n')}
+      className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
+        resultado === 'Pasó' ? 'bg-success-surface text-success' : 'bg-danger-surface text-danger'
+      }`}
+    >
+      {resultado}
+    </span>
+  )
+}
 
 const emptyTablero = (): TableroIdDraft => ({
   clientId: crypto.randomUUID(),
@@ -47,7 +67,7 @@ export default function Anexo2Section({ items, onChange }: Props) {
       setError('Completá al menos la fecha y el N° de tablero.')
       return
     }
-    const ids = draft.ids.filter((r) => r.detalle_id.trim() || r.prueba1_x1_ms.trim() || r.prueba2_autorampa.trim() || r.paso_prueba !== null || r.observaciones.trim())
+    const ids = draft.ids.filter(tieneDatos)
     if (ids.length === 0) {
       setError('Cargá los datos de al menos un ID.')
       return
@@ -69,7 +89,9 @@ export default function Anexo2Section({ items, onChange }: Props) {
       </div>
 
       <p className="text-xs text-foreground/60">
-        Enumerar los ID de frente al tablero, de izquierda a derecha y de arriba hacia abajo (ID1, ID2, ID3…).
+        Enumerar los ID de frente al tablero, de izquierda a derecha y de arriba hacia abajo (ID1, ID2, ID3…). El
+        resultado se calcula solo: X1 y rampa deben disparar en ≤ {ID_T_MAX_X1_MS} ms, X5 en ≤ {ID_T_MAX_X5_MS} ms, y la
+        rampa debe disparar entre 0,5 y 1 vez la I diferencial.
       </p>
 
       <div className="flex flex-col gap-3">
@@ -78,30 +100,49 @@ export default function Anexo2Section({ items, onChange }: Props) {
             <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
               <TextField label="ID" value={r.id_nro} onChange={(e) => setIdRow(r.clientId, { id_nro: e.target.value })} />
               <TextField
-                label="Marca; Modelo; In; I diferencial"
+                label="Marca; Modelo; In"
                 value={r.detalle_id}
                 onChange={(e) => setIdRow(r.clientId, { detalle_id: e.target.value })}
-                className="sm:col-span-3"
+                className="sm:col-span-2"
               />
               <TextField
-                label="Prueba 1 (X1) · disparo (ms)"
+                label="I diferencial (mA)"
+                inputMode="numeric"
+                value={r.i_diferencial_ma}
+                onChange={(e) => setIdRow(r.clientId, { i_diferencial_ma: e.target.value })}
+                placeholder="30 o 300"
+              />
+              <TextField
+                label={`Prueba 1 (X1) · disparo (ms, máx. ${ID_T_MAX_X1_MS})`}
                 value={r.prueba1_x1_ms}
                 onChange={(e) => setIdRow(r.clientId, { prueba1_x1_ms: e.target.value })}
               />
               <TextField
-                label="Prueba 2 (auto rampa) · disparo (mA; ms)"
-                value={r.prueba2_autorampa}
-                onChange={(e) => setIdRow(r.clientId, { prueba2_autorampa: e.target.value })}
+                label="Prueba 2 (rampa) · disparo (mA)"
+                value={r.prueba2_ma}
+                onChange={(e) => setIdRow(r.clientId, { prueba2_ma: e.target.value })}
+              />
+              <TextField
+                label={`Prueba 2 (rampa) · disparo (ms, máx. ${ID_T_MAX_RAMPA_MS})`}
+                value={r.prueba2_ms}
+                onChange={(e) => setIdRow(r.clientId, { prueba2_ms: e.target.value })}
+              />
+              <TextField
+                label={`Prueba X5 · disparo (ms, máx. ${ID_T_MAX_X5_MS}, opcional)`}
+                value={r.prueba5_x5_ms}
+                onChange={(e) => setIdRow(r.clientId, { prueba5_x5_ms: e.target.value })}
               />
               <TextField
                 label="Observaciones"
                 value={r.observaciones}
                 onChange={(e) => setIdRow(r.clientId, { observaciones: e.target.value })}
-                className="sm:col-span-2"
+                className="sm:col-span-4"
               />
             </div>
             <div className="flex items-center justify-between gap-3">
-              <ToggleSwitch label="Pasó la prueba" value={r.paso_prueba} onChange={(v) => setIdRow(r.clientId, { paso_prueba: v })} />
+              <span className="flex items-center gap-2 text-sm text-foreground/70">
+                Pasó la prueba: <Resultado row={r} />
+              </span>
               <button
                 type="button"
                 aria-label="Quitar ID"

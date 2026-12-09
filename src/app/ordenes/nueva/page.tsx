@@ -74,9 +74,11 @@ export default function NuevaOrdenPage() {
             plaza_parque: t.plaza_parque,
             id_nro: r.id_nro,
             detalle_id: r.detalle_id,
+            i_diferencial_ma: r.i_diferencial_ma,
             prueba1_x1_ms: r.prueba1_x1_ms,
-            prueba2_autorampa: r.prueba2_autorampa,
-            paso_prueba: r.paso_prueba,
+            prueba2_ma: r.prueba2_ma,
+            prueba2_ms: r.prueba2_ms,
+            prueba5_x5_ms: r.prueba5_x5_ms,
             observaciones: r.observaciones,
           }))
         ),

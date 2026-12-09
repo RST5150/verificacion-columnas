@@ -75,7 +75,7 @@ export default function RegistrosPage() {
         const [ordenes, espesores, ids, pat] = await Promise.all([
           fetchSheetRows<OrdenServicio>(CONFIG.ordenesCsvUrl, { numberFields: ['id'] }),
           fetchSheetRows<EspesorColumna>(CONFIG.espesoresCsvUrl, { numberFields: ['id', 'orden_servicio_id', 'fila'] }),
-          fetchSheetRows<ComprobacionId>(CONFIG.idsCsvUrl, { ...fkIds, booleanFields: ['paso_prueba'] }),
+          fetchSheetRows<ComprobacionId>(CONFIG.idsCsvUrl, fkIds),
           fetchSheetRows<MedicionPat>(CONFIG.patCsvUrl, fkIds),
         ])
         const byId = new Map(ordenes.map((o) => [o.id, o]))

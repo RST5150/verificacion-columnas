@@ -24,7 +24,8 @@ var ANEXOS = {
     sheet: 'ComprobacionID',
     fields: [
       'id', 'orden_servicio_id', 'fecha', 'zona', 'tablero_nro', 'calle', 'altura', 'plaza_parque',
-      'id_nro', 'detalle_id', 'prueba1_x1_ms', 'prueba2_autorampa', 'paso_prueba', 'observaciones',
+      'id_nro', 'detalle_id', 'i_diferencial_ma', 'prueba1_x1_ms', 'prueba2_ma', 'prueba2_ms', 'prueba5_x5_ms',
+      'observaciones',
     ],
   },
   pat: {
@@ -116,12 +117,6 @@ function appendTextRow(sheet, values) {
   range.setValues([values.map(function (v) { return v === null || v === undefined ? '' : String(v); })]);
 }
 
-function boolToText(v) {
-  if (v === true) return 'true';
-  if (v === false) return 'false';
-  return '';
-}
-
 function appendRegistros(ss, anexoKey, ordenId, registros) {
   var anexo = ANEXOS[anexoKey];
   var sheet = ss.getSheetByName(anexo.sheet);
@@ -130,7 +125,6 @@ function appendRegistros(ss, anexoKey, ordenId, registros) {
     var values = anexo.fields.map(function (field) {
       if (field === 'id') return next;
       if (field === 'orden_servicio_id') return ordenId;
-      if (field === 'paso_prueba') return boolToText(r[field]);
       return r[field];
     });
     appendTextRow(sheet, values);

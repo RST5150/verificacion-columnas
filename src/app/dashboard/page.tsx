@@ -54,7 +54,7 @@ export default function DashboardPage() {
         const [o, e, i, p] = await Promise.all([
           fetchSheetRows<OrdenServicio>(CONFIG.ordenesCsvUrl, { numberFields: ['id'] }),
           fetchSheetRows<EspesorColumna>(CONFIG.espesoresCsvUrl, { numberFields: ['id', 'orden_servicio_id', 'fila'] }),
-          fetchSheetRows<ComprobacionId>(CONFIG.idsCsvUrl, { ...fk, booleanFields: ['paso_prueba'] }),
+          fetchSheetRows<ComprobacionId>(CONFIG.idsCsvUrl, fk),
           fetchSheetRows<MedicionPat>(CONFIG.patCsvUrl, fk),
         ])
         setOrdenes(o)
