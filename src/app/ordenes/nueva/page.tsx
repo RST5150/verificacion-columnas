@@ -9,46 +9,37 @@ import AppHeader from '@/components/layout/AppHeader'
 import AuthState from '@/components/layout/AuthState'
 import Card from '@/components/ui/Card'
 import Button from '@/components/ui/Button'
-import OrdenHeaderForm from '@/components/ordenes/OrdenHeaderForm'
-import ColumnaRowForm from '@/components/ordenes/ColumnaRowForm'
-import ColumnasTable from '@/components/ordenes/ColumnasTable'
-import ZonaForm from '@/components/ordenes/ZonaForm'
+import TextField from '@/components/ui/TextField'
+import Anexo1Section from '@/components/anexos/Anexo1Section'
+import Anexo2Section from '@/components/anexos/Anexo2Section'
+import Anexo3Section from '@/components/anexos/Anexo3Section'
 import {
-  emptyFooter,
-  emptyHeader,
-  LOCALIDAD_FIJA,
-  type ColumnaRow,
-  type FooterDraft,
-  type HeaderDraft,
+  emptyOrden,
+  type EspesorDraft,
+  type OrdenDraft,
+  type TableroIdDraft,
+  type TableroPatDraft,
 } from '@/types/forms'
 
-export const dynamic = 'force-dynamic';
+export const dynamic = 'force-dynamic'
 
 export default function NuevaOrdenPage() {
   const { session, profile, loading, error: authError } = useRequireAuth()
-  const [header, setHeader] = useState<HeaderDraft>(emptyHeader)
-  const [footer, setFooter] = useState<FooterDraft>(emptyFooter)
-  const [rows, setRows] = useState<ColumnaRow[]>([])
+  const [orden, setOrden] = useState<OrdenDraft>(emptyOrden)
+  const [espesores, setEspesores] = useState<EspesorDraft[]>([])
+  const [tablerosId, setTablerosId] = useState<TableroIdDraft[]>([])
+  const [tablerosPat, setTablerosPat] = useState<TableroPatDraft[]>([])
   const [submitting, setSubmitting] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [success, setSuccess] = useState(false)
 
   const missingFields = [
-    header.orden_de_servicio.trim() === '' && 'orden de servicio',
-    header.fecha === '' && 'fecha',
-    footer.zona.trim() === '' && 'zona',
-    rows.length === 0 && 'agregar al menos una columna (botón "Agregar columna")',
+    orden.orden_de_servicio.trim() === '' && 'orden de servicio',
+    orden.empresa.trim() === '' && 'empresa',
+    espesores.length + tablerosId.length + tablerosPat.length === 0 && 'cargar al menos un registro en algún anexo',
   ].filter((v): v is string => v !== false)
 
   const isValid = missingFields.length === 0
-
-  const handleAddRow = (row: ColumnaRow) => {
-    setRows((prev) => [...prev, row])
-  }
-
-  const handleRemoveRow = (clientId: string) => {
-    setRows((prev) => prev.filter((r) => r.clientId !== clientId))
-  }
 
   const handleSubmit = async () => {
     if (!isValid || !session) return
@@ -59,28 +50,47 @@ export default function NuevaOrdenPage() {
       await postToAppsScript({
         idToken: session.idToken,
         action: 'create_orden',
-        orden: {
-          orden_de_servicio: header.orden_de_servicio.trim(),
-          localidad: LOCALIDAD_FIJA,
-          fecha: header.fecha,
-          zona: footer.zona,
-          es_plan: footer.es_plan,
-        },
-        columnas: rows.map((r) => ({
-          calle: r.calle,
-          altura: r.altura,
-          n_columna: r.n_columna,
-          tapa: r.tapa,
-          aplomada: r.aplomada,
-          pintura: r.pintura,
-          oxidada: r.oxidada,
-          picada_por_oxido: r.picada_por_oxido,
-          perforada_desprendimiento: r.perforada_desprendimiento,
-          pat: r.pat,
-          prot_diferencial: r.prot_diferencial,
-          prot_contacto_directo: r.prot_contacto_directo,
-          observaciones: r.observaciones || null,
-        })),
+        orden: { orden_de_servicio: orden.orden_de_servicio.trim(), empresa: orden.empresa.trim() },
+        // Una fila por (columna, fila de la grilla): pos_1..pos_4.
+        espesores: espesores.flatMap((e) =>
+          e.lecturas.map((fila, i) => ({
+            tablero_nro: e.tablero_nro,
+            columna_nro: e.columna_nro,
+            fila: i + 1,
+            pos_1: fila[0],
+            pos_2: fila[1],
+            pos_3: fila[2],
+            pos_4: fila[3],
+          }))
+        ),
+        // Los datos del tablero se repiten en cada ID.
+        ids: tablerosId.flatMap((t) =>
+          t.ids.map((r) => ({
+            fecha: t.fecha,
+            zona: t.zona,
+            tablero_nro: t.tablero_nro,
+            calle: t.calle,
+            altura: t.altura,
+            plaza_parque: t.plaza_parque,
+            id_nro: r.id_nro,
+            detalle_id: r.detalle_id,
+            prueba1_x1_ms: r.prueba1_x1_ms,
+            prueba2_autorampa: r.prueba2_autorampa,
+            paso_prueba: r.paso_prueba,
+            observaciones: r.observaciones,
+          }))
+        ),
+        pat: tablerosPat.flatMap((t) =>
+          t.mediciones.map((m) => ({
+            tablero_nro: t.tablero_nro,
+            columna_nro: m.columna_nro,
+            medicion_ohm: m.medicion_ohm,
+            medicion_final_ohm: m.medicion_final_ohm,
+            fecha_medicion: m.fecha_medicion,
+            observaciones: m.observaciones,
+            total_jabalinas: t.total_jabalinas,
+          }))
+        ),
       })
     } catch (err) {
       setError(`No se pudo guardar la orden de servicio: ${(err as Error).message}`)
@@ -88,9 +98,10 @@ export default function NuevaOrdenPage() {
       return
     }
 
-    setHeader(emptyHeader)
-    setFooter(emptyFooter)
-    setRows([])
+    setOrden(emptyOrden)
+    setEspesores([])
+    setTablerosId([])
+    setTablerosPat([])
     setSuccess(true)
     setSubmitting(false)
   }
@@ -102,7 +113,7 @@ export default function NuevaOrdenPage() {
       <AppHeader
         title="Nueva orden de servicio"
         backHref="/ordenes"
-        backLabel="Ver órdenes cargadas"
+        backLabel="Ver registros cargados"
         actions={<UserBar email={session.user.email} profile={profile} />}
       />
       <main className="mx-auto max-w-5xl space-y-6 p-6">
@@ -117,19 +128,34 @@ export default function NuevaOrdenPage() {
           </p>
         )}
 
-        <Card title="1. Datos de la orden">
-          <div className="flex flex-col gap-4">
-            <OrdenHeaderForm value={header} onChange={setHeader} />
-            <ZonaForm value={footer} onChange={setFooter} />
+        <Card title="Orden de servicio">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            <TextField
+              label="Orden de servicio N°"
+              required
+              value={orden.orden_de_servicio}
+              onChange={(e) => setOrden({ ...orden, orden_de_servicio: e.target.value })}
+              placeholder="0092"
+            />
+            <TextField
+              label="Empresa"
+              required
+              value={orden.empresa}
+              onChange={(e) => setOrden({ ...orden, empresa: e.target.value })}
+            />
           </div>
         </Card>
 
-        <Card title="2. Agregar columna inspeccionada">
-          <ColumnaRowForm onAdd={handleAddRow} />
+        <Card title={`Anexo 1 · Espesor de columnas (${espesores.length})`}>
+          <Anexo1Section items={espesores} onChange={setEspesores} />
         </Card>
 
-        <Card title={`3. Columnas cargadas (${rows.length})`}>
-          <ColumnasTable rows={rows} onRemove={handleRemoveRow} />
+        <Card title={`Anexo 2 · Comprobación de ID (${tablerosId.length} tableros)`}>
+          <Anexo2Section items={tablerosId} onChange={setTablerosId} />
+        </Card>
+
+        <Card title={`Anexo 3 · Medición de P.A.T. (${tablerosPat.length} tableros)`}>
+          <Anexo3Section items={tablerosPat} onChange={setTablerosPat} />
         </Card>
 
         <div className="flex flex-col items-start gap-2">
@@ -141,9 +167,7 @@ export default function NuevaOrdenPage() {
           >
             {submitting ? 'Guardando…' : 'Guardar orden de servicio'}
           </Button>
-          {!isValid && (
-            <p className="text-sm text-foreground/60">Falta completar: {missingFields.join(', ')}.</p>
-          )}
+          {!isValid && <p className="text-sm text-foreground/60">Falta completar: {missingFields.join(', ')}.</p>}
         </div>
       </main>
     </>

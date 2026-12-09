@@ -1,0 +1,68 @@
+import type { ComprobacionId, MedicionPat, OrdenServicio } from '@/types/sheets'
+import { fmtMm, fmtPct, type EspesorFila } from '@/lib/espesor'
+
+export type AnexoKey = 'espesores' | 'ids' | 'pat'
+
+export const ANEXO_LABELS: Record<AnexoKey, string> = {
+  espesores: 'Anexo 1 · Espesor de columnas',
+  ids: 'Anexo 2 · Comprobación de ID',
+  pat: 'Anexo 3 · Medición de P.A.T.',
+}
+
+// Cada fila de un anexo junto con los datos de su orden (join por id).
+export type ConOrden<T> = T & { orden: OrdenServicio | undefined }
+
+export interface ColumnDef<T> {
+  header: string
+  value: (row: ConOrden<T>) => string
+}
+
+const ordenCols = <T,>(): ColumnDef<T>[] => [
+  { header: 'Orden', value: (r) => r.orden?.orden_de_servicio ?? '' },
+  { header: 'Empresa', value: (r) => r.orden?.empresa ?? '' },
+]
+
+const pasoText = (v: boolean | null) => (v === null ? '-' : v ? 'Sí' : 'No')
+
+export const ESPESOR_COLUMNS: ColumnDef<EspesorFila>[] = [
+  ...ordenCols<EspesorFila>(),
+  { header: 'Tablero N°', value: (r) => r.tablero_nro },
+  { header: 'Columna N°', value: (r) => r.columna_nro },
+  { header: 'Serie (altura)', value: (r) => String(r.fila) },
+  { header: 'Pos. 1 (mm)', value: (r) => r.pos_1 },
+  { header: 'Pos. 2 (mm)', value: (r) => r.pos_2 },
+  { header: 'Pos. 3 (mm)', value: (r) => r.pos_3 },
+  { header: 'Pos. 4 (mm)', value: (r) => r.pos_4 },
+  { header: 'Mín. (mm)', value: (r) => fmtMm(r.min, 1) },
+  { header: 'Prom. (mm)', value: (r) => fmtMm(r.prom) },
+  { header: 'Pérdida máx.', value: (r) => fmtPct(r.perdidaMax) },
+  { header: 'Calificación fila', value: (r) => r.calificacionFila ?? '-' },
+  { header: 'Calificación columna', value: (r) => r.calificacionColumna ?? '-' },
+]
+
+export const ID_COLUMNS: ColumnDef<ComprobacionId>[] = [
+  ...ordenCols<ComprobacionId>(),
+  { header: 'Fecha', value: (r) => r.fecha },
+  { header: 'Zona', value: (r) => r.zona },
+  { header: 'Tablero N°', value: (r) => r.tablero_nro },
+  { header: 'Calle', value: (r) => r.calle },
+  { header: 'Altura', value: (r) => r.altura },
+  { header: 'Plaza/Parque', value: (r) => r.plaza_parque },
+  { header: 'ID', value: (r) => r.id_nro },
+  { header: 'Marca; Modelo; In; I dif.', value: (r) => r.detalle_id },
+  { header: 'Prueba 1 (X1) ms', value: (r) => r.prueba1_x1_ms },
+  { header: 'Prueba 2 (auto rampa) mA; ms', value: (r) => r.prueba2_autorampa },
+  { header: 'Pasó la prueba', value: (r) => pasoText(r.paso_prueba) },
+  { header: 'Observaciones', value: (r) => r.observaciones },
+]
+
+export const PAT_COLUMNS: ColumnDef<MedicionPat>[] = [
+  ...ordenCols<MedicionPat>(),
+  { header: 'Tablero N°', value: (r) => r.tablero_nro },
+  { header: 'Columna N°', value: (r) => r.columna_nro },
+  { header: 'Medición (Ω)', value: (r) => r.medicion_ohm },
+  { header: 'Medición final (Ω)', value: (r) => r.medicion_final_ohm },
+  { header: 'Fecha de medición', value: (r) => r.fecha_medicion },
+  { header: 'Observaciones', value: (r) => r.observaciones },
+  { header: 'Total jabalinas', value: (r) => r.total_jabalinas },
+]

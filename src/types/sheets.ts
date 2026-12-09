@@ -1,36 +1,61 @@
+// Filas tal como llegan de las hojas de Google Sheets (CSV publicado).
+// Dominio: Programa de Mitigación del Riesgo Eléctrico (Anexos 1, 2 y 3).
+
+// Cabecera común a los tres anexos (hoja "Ordenes").
 export interface OrdenServicio {
   id: number
   orden_de_servicio: string
-  localidad: string
-  fecha: string
-  zona: string | null
-  // No existe en las ordenes cargadas antes de agregar esta columna al
-  // Sheet: llega null (sin dato), no false, para esas filas historicas.
-  es_plan: boolean | null
+  empresa: string
   created_by: string | null
   created_at: string
-  // Link a la planilla física escaneada (PDF), si se cargó. No existe en
-  // ordenes viejas -> llega vacío/undefined, no todas las órdenes lo tienen.
-  planilla_url: string | null
 }
 
-export interface ColumnaInspeccionada {
+// Anexo 1 - Espesor de columnas (hoja "EspesorColumnas"). Cada fila del Sheet
+// es una serie (altura 1-4, la 1 es la más alta) de la matriz 4x4 de una
+// columna; pos_1..pos_4 son los 4 puntos medidos en esa altura, en mm.
+export interface EspesorColumna {
   id: number
   orden_servicio_id: number
+  tablero_nro: string
+  columna_nro: string
+  fila: number
+  pos_1: string
+  pos_2: string
+  pos_3: string
+  pos_4: string
+}
+
+// Anexo 2 - Comprobación de ID (hoja "ComprobacionID"). Una fila por ID
+// probado; los datos del tablero se repiten en cada fila.
+export interface ComprobacionId {
+  id: number
+  orden_servicio_id: number
+  fecha: string
+  zona: string
+  tablero_nro: string
   calle: string
   altura: string
-  n_columna: string
-  tapa: boolean | null
-  aplomada: boolean | null
-  pintura: boolean | null
-  oxidada: boolean | null
-  picada_por_oxido: boolean | null
-  perforada_desprendimiento: boolean | null
-  pat: boolean | null
-  prot_diferencial: boolean | null
-  prot_contacto_directo: boolean | null
-  observaciones: string | null
-  created_at: string
+  plaza_parque: string
+  id_nro: string
+  detalle_id: string
+  prueba1_x1_ms: string
+  prueba2_autorampa: string
+  paso_prueba: boolean | null
+  observaciones: string
+}
+
+// Anexo 3 - Medición de P.A.T. (hoja "MedicionesPAT"). total_jabalinas es
+// único por tablero pero se repite en cada fila de ese tablero.
+export interface MedicionPat {
+  id: number
+  orden_servicio_id: number
+  tablero_nro: string
+  columna_nro: string
+  medicion_ohm: string
+  medicion_final_ohm: string
+  fecha_medicion: string
+  observaciones: string
+  total_jabalinas: string
 }
 
 export interface Usuario {
