@@ -4,6 +4,9 @@ import { useEffect, useMemo, useState } from 'react'
 import { CONFIG } from '@/lib/config'
 import { fetchSheetRows } from '@/lib/sheets/read'
 import { useRequireAuth } from '@/lib/auth'
+import { buildDashboardData } from '@/lib/dashboard'
+import { UMBRAL_PAT_OHM } from '@/lib/pat'
+import { fmtMm, fmtPct, UMBRAL_OBSERVADO, UMBRAL_RECHAZADO, ESPESOR_NOMINAL } from '@/lib/espesor'
 import UserBar from '@/components/auth/UserBar'
 import AppHeader from '@/components/layout/AppHeader'
 import AuthState from '@/components/layout/AuthState'
@@ -12,25 +15,33 @@ import Select from '@/components/ui/Select'
 import TextField from '@/components/ui/TextField'
 import InfoTooltip from '@/components/ui/InfoTooltip'
 import StatTile from '@/components/dashboard/StatTile'
+import HorizontalBarChart from '@/components/dashboard/HorizontalBarChart'
 import StackedBarChart from '@/components/dashboard/StackedBarChart'
-import VerticalBarChart from '@/components/dashboard/VerticalBarChart'
-import { CONDICION_FIELDS, ZONA_OPTIONS, type ConditionKey } from '@/types/forms'
-import { buildDashboardData, buildComparativaPorZona } from '@/lib/dashboard'
-import type { OrdenServicio, ColumnaInspeccionada } from '@/types/sheets'
+import type { ComprobacionId, EspesorColumna, MedicionPat, OrdenServicio } from '@/types/sheets'
 
 export const dynamic = 'force-dynamic'
+
+const n = (x: number) => x.toLocaleString('es-AR')
+
+const Titulo = ({ children, info }: { children: string; info: string }) => (
+  <span className="inline-flex items-center gap-1">
+    {children}
+    <InfoTooltip text={info} />
+  </span>
+)
 
 export default function DashboardPage() {
   const { session, profile, loading: authLoading, error: authError } = useRequireAuth()
   const [ordenes, setOrdenes] = useState<OrdenServicio[]>([])
-  const [columnas, setColumnas] = useState<ColumnaInspeccionada[]>([])
+  const [espesores, setEspesores] = useState<EspesorColumna[]>([])
+  const [ids, setIds] = useState<ComprobacionId[]>([])
+  const [pat, setPat] = useState<MedicionPat[]>([])
   const [loading, setLoading] = useState(true)
   const [error, setError] = useState<string | null>(null)
 
-  const [zonaFilter, setZonaFilter] = useState('todos')
+  const [empresa, setEmpresa] = useState('todos')
   const [fechaDesde, setFechaDesde] = useState('')
   const [fechaHasta, setFechaHasta] = useState('')
-  const [comparativaItem, setComparativaItem] = useState<ConditionKey>(CONDICION_FIELDS[0].key)
 
   useEffect(() => {
     if (!session) return
@@ -39,15 +50,17 @@ export default function DashboardPage() {
       setLoading(true)
       setError(null)
       try {
-        const [ordenesRows, columnasRows] = await Promise.all([
-          fetchSheetRows<OrdenServicio>(CONFIG.ordenesCsvUrl, { numberFields: ['id'], booleanFields: ['es_plan'] }),
-          fetchSheetRows<ColumnaInspeccionada>(CONFIG.columnasCsvUrl, {
-            numberFields: ['id', 'orden_servicio_id'],
-            booleanFields: CONDICION_FIELDS.map((f) => f.key),
-          }),
+        const fk = { numberFields: ['id', 'orden_servicio_id'] }
+        const [o, e, i, p] = await Promise.all([
+          fetchSheetRows<OrdenServicio>(CONFIG.ordenesCsvUrl, { numberFields: ['id'] }),
+          fetchSheetRows<EspesorColumna>(CONFIG.espesoresCsvUrl, { numberFields: ['id', 'orden_servicio_id', 'fila'] }),
+          fetchSheetRows<ComprobacionId>(CONFIG.idsCsvUrl, fk),
+          fetchSheetRows<MedicionPat>(CONFIG.patCsvUrl, fk),
         ])
-        setOrdenes(ordenesRows)
-        setColumnas(columnasRows)
+        setOrdenes(o)
+        setEspesores(e)
+        setIds(i)
+        setPat(p)
       } catch (err) {
         setError((err as Error).message ?? 'Error al cargar los datos.')
       } finally {
@@ -58,17 +71,25 @@ export default function DashboardPage() {
     load()
   }, [session])
 
-  const data = useMemo(
-    () => buildDashboardData(ordenes, columnas, { zona: zonaFilter, fechaDesde, fechaHasta }),
-    [ordenes, columnas, zonaFilter, fechaDesde, fechaHasta]
-  )
+  const empresas = useMemo(() => [...new Set(ordenes.map((o) => o.empresa).filter(Boolean))].sort(), [ordenes])
 
-  const comparativaZona = useMemo(
-    () => buildComparativaPorZona(ordenes, columnas, comparativaItem, { fechaDesde, fechaHasta }),
-    [ordenes, columnas, comparativaItem, fechaDesde, fechaHasta]
+  const data = useMemo(
+    () => buildDashboardData(ordenes, espesores, ids, pat, { empresa, fechaDesde, fechaHasta }),
+    [ordenes, espesores, ids, pat, empresa, fechaDesde, fechaHasta]
   )
 
   if (authError || authLoading || !session) return <AuthState error={authError} />
+
+  const califItems = [
+    { key: 'Aceptado', label: 'Aceptado', value: data.califColumnas.Aceptado, color: 'var(--success)' },
+    { key: 'Observado', label: 'Observado', value: data.califColumnas.Observado, color: 'var(--warning)' },
+    { key: 'Rechazado', label: 'Rechazado', value: data.califColumnas.Rechazado, color: 'var(--danger)' },
+  ].map((i) => ({ ...i, displayValue: n(i.value) }))
+
+  const califPatItems = [
+    { key: 'Aceptado', label: 'Aceptado', value: data.califPat.aceptado, color: 'var(--success)' },
+    { key: 'Rechazado', label: 'Rechazado', value: data.califPat.rechazado, color: 'var(--danger)' },
+  ].map((i) => ({ ...i, displayValue: n(i.value) }))
 
   return (
     <>
@@ -87,16 +108,26 @@ export default function DashboardPage() {
 
         <Card title="Filtros">
           <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
-            <Select label="Zona" value={zonaFilter} onChange={(e) => setZonaFilter(e.target.value)}>
+            <Select label="Empresa" value={empresa} onChange={(e) => setEmpresa(e.target.value)}>
               <option value="todos">Todas</option>
-              {ZONA_OPTIONS.map((zona) => (
-                <option key={zona} value={zona}>
-                  {zona}
+              {empresas.map((e) => (
+                <option key={e} value={e}>
+                  {e}
                 </option>
               ))}
             </Select>
-            <TextField label="Fecha desde" type="date" value={fechaDesde} onChange={(e) => setFechaDesde(e.target.value)} />
-            <TextField label="Fecha hasta" type="date" value={fechaHasta} onChange={(e) => setFechaHasta(e.target.value)} />
+            <TextField
+              label="Cargadas desde"
+              type="date"
+              value={fechaDesde}
+              onChange={(e) => setFechaDesde(e.target.value)}
+            />
+            <TextField
+              label="Cargadas hasta"
+              type="date"
+              value={fechaHasta}
+              onChange={(e) => setFechaHasta(e.target.value)}
+            />
           </div>
         </Card>
 
@@ -106,121 +137,169 @@ export default function DashboardPage() {
           <>
             <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
               <StatTile
-                label="Columnas inspeccionadas"
-                value={data.totalColumnas.toLocaleString('es-AR')}
-                info="Cantidad de columnas de alumbrado relevadas hasta ahora, según los filtros elegidos arriba."
-              />
-              <StatTile
                 label="Órdenes de servicio"
-                value={data.totalOrdenes.toLocaleString('es-AR')}
-                info="Cantidad de órdenes de trabajo distintas que incluyen esas columnas."
+                value={n(data.totalOrdenes)}
+                info="Órdenes cargadas según los filtros elegidos arriba (la fecha es la de carga en el sistema)."
               />
               <StatTile
-                label="Columnas reparadas"
-                value={data.totalReparadas.toLocaleString('es-AR')}
-                hint="Observaciones que mencionan reparación"
-                info="Columnas que la cuadrilla ya marcó como reparadas al momento de la inspección."
+                label="Columnas con espesor medido"
+                value={n(data.totalColumnas)}
+                hint="Anexo 1"
+                info="Columnas distintas (por orden, tablero y N° de columna) con su matriz de espesores cargada."
               />
               <StatTile
-                label="En buen estado (promedio)"
-                value={`${data.pctBienPromedio.toFixed(0)}%`}
-                info="Qué porcentaje de las columnas están, en promedio, en condiciones correctas: sin daños, con sus protecciones eléctricas y en buen estado general."
+                label="IDs que pasaron la prueba"
+                value={data.pctIdsAprobados === null ? '-' : `${data.pctIdsAprobados.toFixed(0)}%`}
+                hint={`${n(data.totalIds)} IDs probados · Anexo 2`}
+                info="Porcentaje de interruptores diferenciales con resultado cargado que pasaron la prueba. No cuenta los que quedaron sin dato."
+              />
+              <StatTile
+                label="PAT promedio"
+                value={data.patPromedio === null ? '-' : `${fmtMm(data.patPromedio, 1)} Ω`}
+                hint={`${n(data.totalMedicionesPat)} mediciones · Anexo 3`}
+                info="Resistencia promedio de puesta a tierra. Usa la medición final y, si no la hay, la medición inicial."
               />
             </div>
 
             <Card
               title={
-                <span className="inline-flex items-center gap-1">
-                  Sí / No / Sin dato por ítem de inspección
-                  <InfoTooltip text="Para cada aspecto revisado, cuántas columnas tienen SI, cuántas NO y cuántas quedaron sin dato (no inspeccionado en ese punto), sin importar si SI significa bien o mal para ese ítem." />
-                </span>
+                <Titulo
+                  info={`Cada columna se califica según su peor valor: pérdida de espesor respecto del nominal (${fmtMm(
+                    ESPESOR_NOMINAL,
+                    1
+                  )} mm). Aceptado hasta ${UMBRAL_OBSERVADO} %, Observado hasta ${UMBRAL_RECHAZADO} %, Rechazado por encima.`}
+                >
+                  Calificación de columnas (Anexo 1)
+                </Titulo>
               }
             >
-              <div className="mb-3 flex flex-wrap gap-4 text-xs text-foreground/60">
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: 'var(--accent)' }} /> Sí
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="inline-block h-2.5 w-2.5 rounded-full bg-foreground/30" /> No
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="inline-block h-2.5 w-2.5 rounded-full bg-foreground/10" /> Sin dato
-                </span>
-              </div>
               {data.totalColumnas === 0 ? (
                 <p className="text-sm text-foreground/60">No hay columnas para los filtros seleccionados.</p>
               ) : (
-                <StackedBarChart labelWidth={210} items={data.porCondicionSiNoNulo} />
-              )}
-            </Card>
-
-            <Card
-              title={
-                <span className="inline-flex items-center gap-1">
-                  Columnas inspeccionadas por zona
-                  <InfoTooltip text="Cuántas columnas se relevaron en cada zona de la ciudad." />
-                </span>
-              }
-            >
-              {data.porZona.length === 0 ? (
-                <p className="text-sm text-foreground/60">No hay datos para los filtros seleccionados.</p>
-              ) : (
-                <VerticalBarChart
-                  maxValue={Math.max(...data.porZona.map((z) => z.count))}
-                  items={data.porZona.map((z) => ({
-                    key: z.zona,
-                    label: z.zona,
-                    value: z.count,
-                    displayValue: z.count.toLocaleString('es-AR'),
-                  }))}
+                <HorizontalBarChart
+                  labelWidth={110}
+                  maxValue={Math.max(...califItems.map((i) => i.value))}
+                  items={califItems}
                 />
               )}
             </Card>
 
             <Card
               title={
-                <span className="inline-flex items-center gap-1">
-                  Comparativa por zona
-                  <InfoTooltip text="Compara un ítem de inspección entre las 3 zonas de la ciudad (cada una a cargo de una empresa distinta), para ver si alguna se comporta peor que las otras. No usa el filtro de zona de arriba, para poder verlas una al lado de la otra." />
-                </span>
+                <Titulo info="Para cada zona, cuántos interruptores diferenciales pasaron la prueba, cuántos no y cuántos quedaron sin dato.">
+                  Resultado de pruebas de ID por zona (Anexo 2)
+                </Titulo>
               }
             >
-              <div className="mb-3 flex flex-wrap items-center justify-between gap-4">
-                <Select
-                  label="Ítem"
-                  value={comparativaItem}
-                  onChange={(e) => setComparativaItem(e.target.value as ConditionKey)}
-                  className="w-full sm:w-64"
-                >
-                  {CONDICION_FIELDS.map((f) => (
-                    <option key={f.key} value={f.key}>
-                      {f.label}
-                    </option>
-                  ))}
-                </Select>
-                <div className="flex flex-wrap gap-4 text-xs text-foreground/60">
-                  <span className="inline-flex items-center gap-1.5">
-                    <span className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: 'var(--accent)' }} /> Sí
-                  </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <span className="inline-block h-2.5 w-2.5 rounded-full bg-foreground/30" /> No
-                  </span>
-                  <span className="inline-flex items-center gap-1.5">
-                    <span className="inline-block h-2.5 w-2.5 rounded-full bg-foreground/10" /> Sin dato
-                  </span>
-                </div>
+              <div className="mb-3 flex flex-wrap gap-4 text-xs text-foreground/60">
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="inline-block h-2.5 w-2.5 rounded-full" style={{ background: 'var(--accent)' }} /> Pasó
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="inline-block h-2.5 w-2.5 rounded-full bg-foreground/30" /> No pasó
+                </span>
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="inline-block h-2.5 w-2.5 rounded-full bg-foreground/10" /> Sin dato
+                </span>
               </div>
-              {comparativaZona.every((z) => z.total === 0) ? (
+              {data.idsPorZona.length === 0 ? (
+                <p className="text-sm text-foreground/60">No hay pruebas de ID para los filtros seleccionados.</p>
+              ) : (
+                <StackedBarChart labelWidth={110} items={data.idsPorZona} />
+              )}
+            </Card>
+
+            <div className="grid grid-cols-2 gap-4 lg:grid-cols-3">
+              <StatTile
+                label="Mediciones de PAT"
+                value={n(data.totalMedicionesPat)}
+                info="Cantidad de columnas con medición de puesta a tierra cargada."
+              />
+              <StatTile
+                label="PAT máxima"
+                value={data.patMaximo === null ? '-' : `${fmtMm(data.patMaximo, 1)} Ω`}
+                info="La resistencia de puesta a tierra más alta medida (la peor), con los filtros elegidos."
+              />
+              <StatTile
+                label="Jabalinas colocadas"
+                value={n(data.totalJabalinas)}
+                info="Suma del total de jabalinas informado por tablero en el Anexo 3."
+              />
+            </div>
+
+            <Card
+              title={
+                <Titulo info={`Cada medición se califica por su valor final (o el inicial si no hay final): Aceptado hasta ${UMBRAL_PAT_OHM} Ω, Rechazado por encima. Por ahora no hay categoría Observado.`}>
+                  Calificación de PAT (Anexo 3)
+                </Titulo>
+              }
+            >
+              {data.totalMedicionesPat === 0 ? (
+                <p className="text-sm text-foreground/60">No hay mediciones para los filtros seleccionados.</p>
+              ) : (
+                <>
+                  <HorizontalBarChart
+                    labelWidth={110}
+                    maxValue={Math.max(...califPatItems.map((i) => i.value))}
+                    items={califPatItems}
+                  />
+                  <p className="mt-2 text-xs text-foreground/60">
+                    {data.pctPatAceptadas === null ? '-' : fmtPct(data.pctPatAceptadas)} de las mediciones están dentro
+                    del límite de {UMBRAL_PAT_OHM} Ω.
+                  </p>
+                </>
+              )}
+            </Card>
+
+            <Card
+              title={
+                <Titulo info="Compara a las empresas entre sí con los mismos indicadores. Los porcentajes se calculan solo con datos cargados.">
+                  Comparativa por empresa
+                </Titulo>
+              }
+            >
+              {data.porEmpresa.length === 0 ? (
                 <p className="text-sm text-foreground/60">No hay datos para los filtros seleccionados.</p>
               ) : (
-                <StackedBarChart labelWidth={210} items={comparativaZona} />
+                <div className="overflow-x-auto">
+                  <table className="min-w-full text-sm">
+                    <thead>
+                      <tr className="bg-surface-alt text-left">
+                        <th className="px-3 py-2 font-semibold">Empresa</th>
+                        <th className="px-3 py-2 font-semibold">Órdenes</th>
+                        <th className="px-3 py-2 font-semibold">Columnas medidas</th>
+                        <th className="px-3 py-2 font-semibold">Columnas rechazadas</th>
+                        <th className="px-3 py-2 font-semibold">IDs probados</th>
+                        <th className="px-3 py-2 font-semibold">IDs aprobados</th>
+                        <th className="px-3 py-2 font-semibold">PAT promedio</th>
+                        <th className="px-3 py-2 font-semibold">PAT rechazadas</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {data.porEmpresa.map((e) => (
+                        <tr key={e.empresa}>
+                          <td className="border-t border-border px-3 py-2 font-semibold">{e.empresa}</td>
+                          <td className="border-t border-border px-3 py-2">{n(e.ordenes)}</td>
+                          <td className="border-t border-border px-3 py-2">{n(e.columnas)}</td>
+                          <td className="border-t border-border px-3 py-2">{fmtPct(e.pctColumnasRechazadas)}</td>
+                          <td className="border-t border-border px-3 py-2">{n(e.idsProbados)}</td>
+                          <td className="border-t border-border px-3 py-2">{fmtPct(e.pctIdsAprobados)}</td>
+                          <td className="border-t border-border px-3 py-2">
+                            {e.patPromedio === null ? '-' : `${fmtMm(e.patPromedio, 1)} Ω`}
+                          </td>
+                          <td className="border-t border-border px-3 py-2">{fmtPct(e.pctPatRechazadas)}</td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
               )}
             </Card>
 
             <p className="text-sm text-foreground/60">
               Para ver el detalle fila por fila,{' '}
               <a href="/ordenes" className="text-accent hover:underline">
-                consultá el listado completo de órdenes
+                consultá los registros cargados
               </a>
               .
             </p>
