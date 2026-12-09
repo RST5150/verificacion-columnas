@@ -1,13 +1,22 @@
 // Backend gratuito (sin servidor propio) para las escrituras del "Programa de
 // Mitigación del Riesgo Eléctrico" (Anexos 1, 2 y 3) contra el Google Sheet.
 // Hojas requeridas: Ordenes, EspesorColumnas, ComprobacionID, MedicionesPAT y
-// Usuarios, con los encabezados definidos en ANEXOS / ORDENES_FIELDS. Pegar este código en un proyecto de
-// Apps Script vinculado a esa planilla y desplegarlo como Web App (acceso
-// "Cualquier usuario"). Mismo patrón que
+// Usuarios, con los encabezados definidos en ANEXOS / ORDENES_FIELDS. Pegar
+// este código en un proyecto de Apps Script vinculado a esa planilla y
+// desplegarlo como Web App (acceso "Cualquier usuario"). Mismo patrón que
 // tableros_alumbrado_publico/scripts/apps-script/Code.gs.
 //
 // Reemplazar por el mismo Client ID que va en NEXT_PUBLIC_GOOGLE_CLIENT_ID.
 var CLIENT_ID = '668667568352-s05cjvvihio58qc5i1n1h4hihg81o7p6.apps.googleusercontent.com';
+
+// Carpeta de Drive donde se guardan las fotos de los tableros (Anexo 2).
+// Crearla, pegar acá su ID (el final de la URL de la carpeta) y compartirla
+// como corresponda: las fotos heredan los permisos de la carpeta, el script
+// no los modifica. Al volver a desplegar, Google pide autorizar el acceso a
+// Drive.
+var FOTOS_FOLDER_ID = '';
+var FOTO_MAX_BASE64 = 8 * 1024 * 1024; // el cliente ya comprime: es solo un tope
+var FOTO_MIMES = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
 
 var SHEET_ORDENES = 'Ordenes';
 var SHEET_USUARIOS = 'Usuarios';
@@ -25,7 +34,7 @@ var ANEXOS = {
     fields: [
       'id', 'orden_servicio_id', 'fecha', 'zona', 'tablero_nro', 'calle', 'altura', 'plaza_parque',
       'id_nro', 'detalle_id', 'i_diferencial_ma', 'prueba1_x1_ms', 'prueba2_ma', 'prueba2_ms', 'prueba5_x5_ms',
-      'observaciones',
+      'observaciones', 'foto_tablero_url',
     ],
   },
   pat: {
@@ -50,6 +59,10 @@ function doPost(e) {
 
     if (body.action === 'create_orden') {
       return jsonResponse({ ok: true, id: createOrden(email, body.orden, body) });
+    }
+    if (body.action === 'add_registros') {
+      addRegistros(email, role, body.orden_servicio_id, body);
+      return jsonResponse({ ok: true, id: Number(body.orden_servicio_id) });
     }
     if (body.action === 'delete_registro') {
       deleteRegistro(email, role, body.anexo, body.id);
@@ -132,9 +145,43 @@ function appendRegistros(ss, anexoKey, ordenId, registros) {
   });
 }
 
+// Sube cada foto (base64) a la carpeta de fotos y devuelve { clave: url }. Se
+// hace antes de escribir en el Sheet: si una subida falla, no se guarda nada.
+function subirFotos(fotos) {
+  var urls = {};
+  if (!fotos || !fotos.length) return urls;
+  if (!FOTOS_FOLDER_ID) throw new Error('Falta configurar FOTOS_FOLDER_ID en el Apps Script para guardar fotos.');
+  var folder = DriveApp.getFolderById(FOTOS_FOLDER_ID);
+
+  fotos.forEach(function (f) {
+    var ext = FOTO_MIMES[f.mime];
+    if (!ext) throw new Error('Formato de foto no admitido.');
+    if (!f.data || f.data.length > FOTO_MAX_BASE64) throw new Error('La foto es demasiado grande.');
+    var name = 'tablero_' + new Date().getTime() + '_' + Math.floor(Math.random() * 1e6) + '.' + ext;
+    var blob = Utilities.newBlob(Utilities.base64Decode(f.data), f.mime, name);
+    urls[f.key] = folder.createFile(blob).getUrl();
+  });
+  return urls;
+}
+
+// Reemplaza la referencia foto_key de cada ID por la URL de la foto subida.
+function aplicarFotos(body) {
+  var urls = subirFotos(body.fotos);
+  (body.ids || []).forEach(function (r) {
+    r.foto_tablero_url = r.foto_key ? urls[r.foto_key] || '' : '';
+  });
+}
+
+function appendAnexos(ss, ordenId, body) {
+  appendRegistros(ss, 'espesores', ordenId, body.espesores);
+  appendRegistros(ss, 'ids', ordenId, body.ids);
+  appendRegistros(ss, 'pat', ordenId, body.pat);
+}
+
 // Crea la orden (cabecera) y, en la misma llamada, los registros de los
 // anexos 1, 2 y 3 que se hayan cargado (body.espesores / body.ids / body.pat).
 function createOrden(email, orden, body) {
+  aplicarFotos(body);
   var ss = SpreadsheetApp.getActiveSpreadsheet();
   var ordenesSheet = ss.getSheetByName(SHEET_ORDENES);
   var ordenId = nextId(ordenesSheet);
@@ -147,11 +194,20 @@ function createOrden(email, orden, body) {
     return orden[field];
   }));
 
-  appendRegistros(ss, 'espesores', ordenId, body.espesores);
-  appendRegistros(ss, 'ids', ordenId, body.ids);
-  appendRegistros(ss, 'pat', ordenId, body.pat);
-
+  appendAnexos(ss, ordenId, body);
   return ordenId;
+}
+
+// Agrega registros de anexos a una orden ya existente. Solo un admin o quien
+// creó la orden puede (mismo criterio que para borrar).
+function addRegistros(email, role, ordenId, body) {
+  var creador = getOrdenCreatedBy(ordenId);
+  if (creador === null) throw new Error('No se encontró la orden de servicio.');
+  if (role !== 'admin' && creador !== email) {
+    throw new Error('No tenés permiso para agregar registros a esta orden.');
+  }
+  aplicarFotos(body);
+  appendAnexos(SpreadsheetApp.getActiveSpreadsheet(), ordenId, body);
 }
 
 function getOrdenCreatedBy(ordenId) {

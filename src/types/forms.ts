@@ -47,6 +47,7 @@ export interface TableroIdDraft {
   calle: string
   altura: string
   plaza_parque: string
+  foto: string | null // data URL JPEG ya comprimida
   ids: IdRowDraft[]
 }
 

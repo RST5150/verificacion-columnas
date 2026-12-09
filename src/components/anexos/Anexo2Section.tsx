@@ -1,11 +1,12 @@
 'use client'
 
 import { useState } from 'react'
-import { Plus, Trash2 } from 'lucide-react'
+import { Camera, Plus, Trash2 } from 'lucide-react'
 import type { IdRowDraft, TableroIdDraft } from '@/types/forms'
 import TextField from '@/components/ui/TextField'
 import { evaluarId, ID_T_MAX_RAMPA_MS, ID_T_MAX_X1_MS, ID_T_MAX_X5_MS } from '@/lib/id'
 import Button from '@/components/ui/Button'
+import { comprimirFoto } from '@/lib/imagen'
 
 interface Props {
   items: TableroIdDraft[]
@@ -50,6 +51,7 @@ const emptyTablero = (): TableroIdDraft => ({
   calle: '',
   altura: '',
   plaza_parque: '',
+  foto: null,
   ids: [1, 2, 3, 4].map(newIdRow),
 })
 
@@ -57,10 +59,26 @@ const emptyTablero = (): TableroIdDraft => ({
 export default function Anexo2Section({ items, onChange }: Props) {
   const [draft, setDraft] = useState(emptyTablero)
   const [error, setError] = useState<string | null>(null)
+  const [procesandoFoto, setProcesandoFoto] = useState(false)
 
   const setField = (field: keyof TableroIdDraft, value: string) => setDraft({ ...draft, [field]: value })
   const setIdRow = (clientId: string, patch: Partial<IdRowDraft>) =>
     setDraft({ ...draft, ids: draft.ids.map((r) => (r.clientId === clientId ? { ...r, ...patch } : r)) })
+
+  const handleFoto = async (file: File | undefined) => {
+    if (!file) return
+    setProcesandoFoto(true)
+    setError(null)
+    try {
+      setDraft((d) => ({ ...d, foto: null }))
+      const foto = await comprimirFoto(file)
+      setDraft((d) => ({ ...d, foto }))
+    } catch (err) {
+      setError((err as Error).message)
+    } finally {
+      setProcesandoFoto(false)
+    }
+  }
 
   const handleAdd = () => {
     if (!draft.fecha || !draft.tablero_nro.trim()) {
@@ -73,6 +91,10 @@ export default function Anexo2Section({ items, onChange }: Props) {
       return
     }
     setError(null)
+    if (procesandoFoto) {
+      setError('Esperá a que termine de procesarse la foto.')
+      return
+    }
     onChange([...items, { ...draft, ids }])
     setDraft(emptyTablero())
   }
@@ -86,6 +108,38 @@ export default function Anexo2Section({ items, onChange }: Props) {
         <TextField label="Calle" value={draft.calle} onChange={(e) => setField('calle', e.target.value)} />
         <TextField label="Altura" value={draft.altura} onChange={(e) => setField('altura', e.target.value)} />
         <TextField label="Plaza/Parque" value={draft.plaza_parque} onChange={(e) => setField('plaza_parque', e.target.value)} />
+      </div>
+
+      <div className="flex flex-wrap items-center gap-3">
+        <label className="inline-flex cursor-pointer items-center gap-2 rounded-fluent border border-border bg-surface px-4 py-2 text-sm font-semibold text-foreground hover:bg-surface-alt">
+          <Camera className="h-4 w-4" />
+          {draft.foto ? 'Cambiar foto del tablero' : 'Foto del tablero'}
+          <input
+            type="file"
+            accept="image/*"
+            capture="environment"
+            className="sr-only"
+            onChange={(e) => {
+              handleFoto(e.target.files?.[0])
+              e.target.value = ''
+            }}
+          />
+        </label>
+        {procesandoFoto && <span className="text-sm text-foreground/60">Procesando…</span>}
+        {draft.foto && (
+          <span className="flex items-center gap-2">
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={draft.foto} alt="Foto del tablero" className="h-16 w-16 rounded-fluent border border-border object-cover" />
+            <button
+              type="button"
+              aria-label="Quitar foto"
+              onClick={() => setDraft({ ...draft, foto: null })}
+              className="text-danger hover:opacity-70"
+            >
+              <Trash2 className="h-4 w-4" />
+            </button>
+          </span>
+        )}
       </div>
 
       <p className="text-xs text-foreground/60">
@@ -174,7 +228,7 @@ export default function Anexo2Section({ items, onChange }: Props) {
           {items.map((it) => (
             <li key={it.clientId} className="flex items-center justify-between gap-2 px-3 py-2">
               <span>
-                Tablero {it.tablero_nro} · {it.calle} {it.altura} · {it.ids.length} ID
+                Tablero {it.tablero_nro} · {it.calle} {it.altura} · {it.ids.length} ID{it.foto ? ' · con foto' : ''}
               </span>
               <button
                 type="button"

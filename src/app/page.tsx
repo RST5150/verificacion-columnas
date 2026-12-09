@@ -28,8 +28,8 @@ export default function Home() {
             className="flex flex-col gap-3 rounded-fluent border border-border bg-surface p-6 shadow-sm transition-colors hover:border-accent hover:bg-surface-alt"
           >
             <ClipboardPlus className="h-8 w-8 text-accent" />
-            <span className="text-base font-semibold text-foreground">Cargar nueva orden de servicio</span>
-            <span className="text-sm text-foreground/60">Cargar los registros de los Anexos 1, 2 y 3.</span>
+            <span className="text-base font-semibold text-foreground">Cargar orden de servicio</span>
+            <span className="text-sm text-foreground/60">Crear una orden o agregar los Anexos 1, 2 y 3 a una existente.</span>
           </Link>
           <Link
             href="/ordenes"

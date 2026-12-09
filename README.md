@@ -30,6 +30,8 @@ Stack: Next.js 16 (App Router), React 19, TypeScript y Tailwind 4. No hay base d
 
 3. Pegá `scripts/apps-script/Code.gs` en un proyecto de Apps Script vinculado a la planilla y desplegalo como Web App (acceso "Cualquier usuario").
 
+4. Fotos de tableros (Anexo 2): creá una carpeta en Drive, pegá su ID en `FOTOS_FOLDER_ID` de `Code.gs` y volvé a desplegar (Google pide autorizar el acceso a Drive). Las fotos heredan los permisos de esa carpeta: quien deba verlas desde la app necesita acceso a ella. Si `FOTOS_FOLDER_ID` está vacío, guardar una orden con foto da error.
+
 ## Desarrollo
 
 ```bash

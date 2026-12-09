@@ -45,6 +45,7 @@ export interface ComprobacionId {
   prueba2_ms: string // rampa: tiempo de disparo
   prueba5_x5_ms: string
   observaciones: string
+  foto_tablero_url: string // foto del tablero en Drive (se repite en cada ID del tablero)
 }
 
 // Anexo 3 - Medición de P.A.T. (hoja "MedicionesPAT"). total_jabalinas es

@@ -221,7 +221,18 @@ export default function RegistrosPage() {
                     <tr key={row.id} className={i % 2 === 1 ? 'bg-surface-alt/50' : ''}>
                       {columns.map((c) => (
                         <td key={c.header} className="border-t border-border px-3 py-2">
-                          {c.value(row)}
+                          {c.href?.(row) ? (
+                            <a
+                              href={c.href(row)!}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="text-accent hover:underline"
+                            >
+                              Ver foto
+                            </a>
+                          ) : (
+                            c.value(row)
+                          )}
                         </td>
                       ))}
                       <td className="border-t border-border px-3 py-2">

@@ -17,6 +17,8 @@ export type ConOrden<T> = T & { orden: OrdenServicio | undefined }
 export interface ColumnDef<T> {
   header: string
   value: (row: ConOrden<T>) => string
+  // Si devuelve una URL, el listado muestra la celda como link.
+  href?: (row: ConOrden<T>) => string | null
 }
 
 const ordenCols = <T,>(): ColumnDef<T>[] => [
@@ -57,6 +59,7 @@ export const ID_COLUMNS: ColumnDef<ComprobacionId>[] = [
   { header: 'Prueba X5 ms', value: (r) => r.prueba5_x5_ms },
   { header: 'Pasó la prueba', value: (r) => evaluarId(r).resultado ?? '-' },
   { header: 'Observaciones', value: (r) => r.observaciones },
+  { header: 'Foto del tablero', value: (r) => r.foto_tablero_url ?? '', href: (r) => r.foto_tablero_url || null },
 ]
 
 export const PAT_COLUMNS: ColumnDef<MedicionPat>[] = [
