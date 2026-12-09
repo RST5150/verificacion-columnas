@@ -1,5 +1,6 @@
 import type { ComprobacionId, MedicionPat, OrdenServicio } from '@/types/sheets'
 import { fmtMm, fmtPct, type EspesorFila } from '@/lib/espesor'
+import { calificarPat } from '@/lib/pat'
 
 export type AnexoKey = 'espesores' | 'ids' | 'pat'
 
@@ -62,6 +63,7 @@ export const PAT_COLUMNS: ColumnDef<MedicionPat>[] = [
   { header: 'Columna N°', value: (r) => r.columna_nro },
   { header: 'Medición (Ω)', value: (r) => r.medicion_ohm },
   { header: 'Medición final (Ω)', value: (r) => r.medicion_final_ohm },
+  { header: 'Calificación', value: (r) => calificarPat(r) ?? '-' },
   { header: 'Fecha de medición', value: (r) => r.fecha_medicion },
   { header: 'Observaciones', value: (r) => r.observaciones },
   { header: 'Total jabalinas', value: (r) => r.total_jabalinas },

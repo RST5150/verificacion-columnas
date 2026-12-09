@@ -5,6 +5,7 @@ import { CONFIG } from '@/lib/config'
 import { fetchSheetRows } from '@/lib/sheets/read'
 import { useRequireAuth } from '@/lib/auth'
 import { buildDashboardData } from '@/lib/dashboard'
+import { UMBRAL_PAT_OHM } from '@/lib/pat'
 import { fmtMm, fmtPct, UMBRAL_OBSERVADO, UMBRAL_RECHAZADO, ESPESOR_NOMINAL } from '@/lib/espesor'
 import UserBar from '@/components/auth/UserBar'
 import AppHeader from '@/components/layout/AppHeader'
@@ -83,6 +84,11 @@ export default function DashboardPage() {
     { key: 'Aceptado', label: 'Aceptado', value: data.califColumnas.Aceptado, color: 'var(--success)' },
     { key: 'Observado', label: 'Observado', value: data.califColumnas.Observado, color: 'var(--warning)' },
     { key: 'Rechazado', label: 'Rechazado', value: data.califColumnas.Rechazado, color: 'var(--danger)' },
+  ].map((i) => ({ ...i, displayValue: n(i.value) }))
+
+  const califPatItems = [
+    { key: 'Aceptado', label: 'Aceptado', value: data.califPat.aceptado, color: 'var(--success)' },
+    { key: 'Rechazado', label: 'Rechazado', value: data.califPat.rechazado, color: 'var(--danger)' },
   ].map((i) => ({ ...i, displayValue: n(i.value) }))
 
   return (
@@ -223,6 +229,30 @@ export default function DashboardPage() {
 
             <Card
               title={
+                <Titulo info={`Cada medición se califica por su valor final (o el inicial si no hay final): Aceptado hasta ${UMBRAL_PAT_OHM} Ω, Rechazado por encima. Por ahora no hay categoría Observado.`}>
+                  Calificación de PAT (Anexo 3)
+                </Titulo>
+              }
+            >
+              {data.totalMedicionesPat === 0 ? (
+                <p className="text-sm text-foreground/60">No hay mediciones para los filtros seleccionados.</p>
+              ) : (
+                <>
+                  <HorizontalBarChart
+                    labelWidth={110}
+                    maxValue={Math.max(...califPatItems.map((i) => i.value))}
+                    items={califPatItems}
+                  />
+                  <p className="mt-2 text-xs text-foreground/60">
+                    {data.pctPatAceptadas === null ? '-' : fmtPct(data.pctPatAceptadas)} de las mediciones están dentro
+                    del límite de {UMBRAL_PAT_OHM} Ω.
+                  </p>
+                </>
+              )}
+            </Card>
+
+            <Card
+              title={
                 <Titulo info="Compara a las empresas entre sí con los mismos indicadores. Los porcentajes se calculan solo con datos cargados.">
                   Comparativa por empresa
                 </Titulo>
@@ -242,6 +272,7 @@ export default function DashboardPage() {
                         <th className="px-3 py-2 font-semibold">IDs probados</th>
                         <th className="px-3 py-2 font-semibold">IDs aprobados</th>
                         <th className="px-3 py-2 font-semibold">PAT promedio</th>
+                        <th className="px-3 py-2 font-semibold">PAT rechazadas</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -256,6 +287,7 @@ export default function DashboardPage() {
                           <td className="border-t border-border px-3 py-2">
                             {e.patPromedio === null ? '-' : `${fmtMm(e.patPromedio, 1)} Ω`}
                           </td>
+                          <td className="border-t border-border px-3 py-2">{fmtPct(e.pctPatRechazadas)}</td>
                         </tr>
                       ))}
                     </tbody>

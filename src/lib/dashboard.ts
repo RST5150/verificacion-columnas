@@ -1,4 +1,5 @@
 import { enriquecerEspesores, parseEspesor, type Calificacion } from '@/lib/espesor'
+import { calificarPat, valorPat } from '@/lib/pat'
 import type { ComprobacionId, EspesorColumna, MedicionPat, OrdenServicio } from '@/types/sheets'
 
 export interface Filtros {
@@ -15,6 +16,7 @@ export interface EmpresaResumen {
   idsProbados: number
   pctIdsAprobados: number | null
   patPromedio: number | null
+  pctPatRechazadas: number | null
 }
 
 export interface DashboardData {
@@ -27,6 +29,8 @@ export interface DashboardData {
   totalMedicionesPat: number
   patPromedio: number | null
   patMaximo: number | null
+  califPat: { aceptado: number; rechazado: number }
+  pctPatAceptadas: number | null
   totalJabalinas: number
   porEmpresa: EmpresaResumen[]
 }
@@ -42,11 +46,6 @@ function ordenPasaFiltros(o: OrdenServicio, f: Filtros): boolean {
   if (f.fechaDesde && (!fecha || fecha < f.fechaDesde)) return false
   if (f.fechaHasta && (!fecha || fecha > f.fechaHasta)) return false
   return true
-}
-
-// Medición final si existe; si no, la medición inicial.
-function valorPat(m: MedicionPat): number | null {
-  return parseEspesor(m.medicion_final_ohm) ?? parseEspesor(m.medicion_ohm)
 }
 
 export function buildDashboardData(
@@ -87,6 +86,8 @@ export function buildDashboardData(
 
   const patOk = pat.filter((r) => ordenIds.has(r.orden_servicio_id))
   const patValores = patOk.map(valorPat).filter((v): v is number => v !== null)
+  const patCalif = patOk.map(calificarPat).filter((c): c is Calificacion => c !== null)
+  const patAceptadas = patCalif.filter((c) => c === 'Aceptado').length
 
   // total_jabalinas se repite en cada fila de un tablero: contarlo una vez.
   const jabalinasPorTablero = new Map<string, number>()
@@ -98,10 +99,9 @@ export function buildDashboardData(
   const porEmpresa: EmpresaResumen[] = empresas.map((empresa) => {
     const cols = [...columnas.values()].filter((c) => empresaDe.get(c.orden) === empresa)
     const idsE = idsOk.filter((r) => empresaDe.get(r.orden_servicio_id) === empresa && r.paso_prueba !== null)
-    const patE = patOk
-      .filter((r) => empresaDe.get(r.orden_servicio_id) === empresa)
-      .map(valorPat)
-      .filter((v): v is number => v !== null)
+    const patEmpresa = patOk.filter((r) => empresaDe.get(r.orden_servicio_id) === empresa)
+    const patE = patEmpresa.map(valorPat).filter((v): v is number => v !== null)
+    const patCalifE = patEmpresa.map(calificarPat).filter((c): c is Calificacion => c !== null)
     return {
       empresa,
       ordenes: ordenesOk.filter((o) => o.empresa === empresa).length,
@@ -110,6 +110,7 @@ export function buildDashboardData(
       idsProbados: idsE.length,
       pctIdsAprobados: pct(idsE.filter((r) => r.paso_prueba === true).length, idsE.length),
       patPromedio: avg(patE),
+      pctPatRechazadas: pct(patCalifE.filter((c) => c === 'Rechazado').length, patCalifE.length),
     }
   })
 
@@ -125,6 +126,8 @@ export function buildDashboardData(
     totalMedicionesPat: patOk.length,
     patPromedio: avg(patValores),
     patMaximo: patValores.length ? Math.max(...patValores) : null,
+    califPat: { aceptado: patAceptadas, rechazado: patCalif.length - patAceptadas },
+    pctPatAceptadas: pct(patAceptadas, patCalif.length),
     totalJabalinas: [...jabalinasPorTablero.values()].reduce((a, b) => a + b, 0),
     porEmpresa,
   }
