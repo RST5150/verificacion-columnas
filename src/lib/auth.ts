@@ -188,6 +188,21 @@ export function useSignOut() {
 let gsiClient: GoogleIdentity | null = null
 let activeCallbacks: { onSuccess: () => void; onError: (message: string) => void } | null = null
 
+// Nombres (nunca valores) de las variables de configuración que quedaron
+// vacías en esta compilación.
+function variablesFaltantes(): string[] {
+  const pares: [string, string | undefined][] = [
+    ['NEXT_GOOGLE_CLIENT_ID', CONFIG.googleClientId],
+    ['NEXT_APPS_SCRIPT_URL', CONFIG.appsScriptUrl],
+    ['NEXT_ORDENES_CSV_URL', CONFIG.ordenesCsvUrl],
+    ['NEXT_ESPESORES_CSV_URL', CONFIG.espesoresCsvUrl],
+    ['NEXT_IDS_CSV_URL', CONFIG.idsCsvUrl],
+    ['NEXT_PAT_CSV_URL', CONFIG.patCsvUrl],
+    ['NEXT_USUARIOS_CSV_URL', CONFIG.usuariosCsvUrl],
+  ]
+  return pares.filter(([, valor]) => !valor).map(([nombre]) => nombre)
+}
+
 // Usado por la pantalla de login para renderizar el botón "Iniciar sesión
 // con Google" y resolver el perfil (hoja "Usuarios") cuando el usuario elige
 // una cuenta.
@@ -196,6 +211,15 @@ export async function renderGoogleButton(
   callbacks: { onSuccess: () => void; onError: (message: string) => void }
 ): Promise<void> {
   activeCallbacks = callbacks
+  const faltantes = variablesFaltantes()
+  if (faltantes.length > 0) {
+    callbacks.onError(
+      'Falta configurar variables de entorno en este despliegue: ' +
+        faltantes.join(', ') +
+        '. Cargalas en Vercel (entorno Preview o Production) y volvé a desplegar sin usar la caché.'
+    )
+    return
+  }
   try {
     const google = await waitForGoogleIdentity()
     if (!gsiClient) {
