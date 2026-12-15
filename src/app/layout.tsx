@@ -3,7 +3,7 @@ import Script from "next/script";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Verificación de columnas",
+  title: "Mitigación del Riesgo Eléctrico",
   description: "Carga de datos de verificación de columnas de alumbrado público",
 };
 
