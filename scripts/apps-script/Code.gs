@@ -6,7 +6,7 @@
 // desplegarlo como Web App (acceso "Cualquier usuario"). Mismo patrón que
 // tableros_alumbrado_publico/scripts/apps-script/Code.gs.
 //
-// Reemplazar por el mismo Client ID que va en GOOGLE_CLIENT_ID.
+// Reemplazar por el mismo Client ID que va en NEXT_GOOGLE_CLIENT_ID.
 var CLIENT_ID = '668667568352-s05cjvvihio58qc5i1n1h4hihg81o7p6.apps.googleusercontent.com';
 
 // Carpeta de Drive donde se guardan las fotos de los tableros (Anexo 2).

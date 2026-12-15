@@ -18,13 +18,13 @@ Stack: Next.js 16 (App Router), React 19, TypeScript y Tailwind 4. No hay base d
 
    | Variable | Descripción |
    | --- | --- |
-   | `GOOGLE_CLIENT_ID` | Client ID de Google OAuth (el mismo que `CLIENT_ID` en `Code.gs`) |
-   | `APPS_SCRIPT_URL` | URL del Web App de Apps Script desplegado |
-   | `ORDENES_CSV_URL` | URL CSV publicada de la hoja `Ordenes` |
-   | `ESPESORES_CSV_URL` | URL CSV publicada de la hoja `EspesorColumnas` |
-   | `IDS_CSV_URL` | URL CSV publicada de la hoja `ComprobacionID` |
-   | `PAT_CSV_URL` | URL CSV publicada de la hoja `MedicionesPAT` |
-   | `USUARIOS_CSV_URL` | URL CSV publicada de la hoja `Usuarios` |
+   | `NEXT_GOOGLE_CLIENT_ID` | Client ID de Google OAuth (el mismo que `CLIENT_ID` en `Code.gs`) |
+   | `NEXT_APPS_SCRIPT_URL` | URL del Web App de Apps Script desplegado |
+   | `NEXT_ORDENES_CSV_URL` | URL CSV publicada de la hoja `Ordenes` |
+   | `NEXT_ESPESORES_CSV_URL` | URL CSV publicada de la hoja `EspesorColumnas` |
+   | `NEXT_IDS_CSV_URL` | URL CSV publicada de la hoja `ComprobacionID` |
+   | `NEXT_PAT_CSV_URL` | URL CSV publicada de la hoja `MedicionesPAT` |
+   | `NEXT_USUARIOS_CSV_URL` | URL CSV publicada de la hoja `Usuarios` |
 
 2. Creá las hojas con los encabezados (fila 1) definidos en `ANEXOS` y `ORDENES_FIELDS` de `Code.gs`.
 
